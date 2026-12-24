@@ -1,0 +1,45 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Piffo · Касса</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f4ee;color:#192f2a;font:16px system-ui}header,section,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{background:#123d34;color:white;padding:16px 4%}b.logo{font:bold 30px Georgia;letter-spacing:-1px}small{color:#60746c}header small{color:#ffe49d}main{display:grid;grid-template-columns:1.55fr 1fr;gap:30px;padding:3% 4%}aside{background:white;border-radius:20px;padding:24px;align-self:start}button,input{font:inherit;border:1px solid #dce1db;padding:12px;border-radius:11px;background:white;color:inherit;min-width:0}button{cursor:pointer;font-weight:600}button:hover{border-color:#177960}button:disabled{opacity:.5;cursor:default}.primary,.selected{background:#12634e;color:white}header button{color:#123d34;background:#d2edaa}nav{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.busy{box-shadow:inset 0 -4px #eda347}article{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}article button{text-align:left;padding:20px 14px;min-height:110px}article small{display:block;margin-top:18px}hr{border:0;border-top:1px dashed #cad4ce;margin:18px 0}.row{margin:10px 0}.row button{padding:4px 10px}input{width:100%;margin:6px 0 12px}label{flex:1}h2{font-size:21px}aside h2{margin-top:0}footer{padding:0 4% 5%}summary{cursor:pointer}#warn{color:#a73512;padding:0 4%}@media(max-width:850px){main{grid-template-columns:1fr}}
+</style>
+<header><b class="logo">Piffo</b><small>УЧЕБНАЯ КАССА РФ · Без ККТ и реальных платежей</small><span id="shift"></span></header>
+<p id="warn" role="alert"></p><main><div><h2>Зал</h2><nav></nav><h2>Меню</h2><article></article>
+<details><summary style="margin:22px 0">Добавить позицию</summary><input id="dish" placeholder="Название"><input id="price" placeholder="Цена, ₽"><button onclick="send('product',{name:q('#dish').value,price:money('#price')})">Сохранить</button></details></div>
+<aside></aside></main><footer></footer>
+<script>
+const q=s=>document.querySelector(s),rub=n=>(n/100).toLocaleString('ru-RU',{style:'currency',currency:'RUB'}),esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const kind={final:'Полный расчёт',prepayment:'Предоплата',full_prepayment:'Предоплата 100%'}
+let state,t=1,waiting=false
+function money(id){let s=q(id).value.trim().replace(',','.')||'0';return /^\d+(\.\d{1,2})?$/.test(s)?Math.round(Number(s)*100):null}
+async function send(action,params={}){
+ if(waiting)return
+ waiting=true
+ try{
+ if(Object.values(params).includes(null))throw Error('Введите сумму с точностью до копейки')
+ const res=await fetch('/api/v1/'+(action?'commands':'state'),action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:state.revision,table:t,command:{action,...params}})}:{})
+ if(!res.ok)throw Error(await res.text())
+ state=await res.json();q('#warn').textContent='';draw()
+ }catch(e){q('#warn').textContent=e.message;window.scrollTo(0,0)}finally{waiting=false}
+}
+function receipt(r){return '<b>'+kind[r.kind]+'</b><p>Наличные '+rub(r.cash)+' · Карта '+rub(r.card)+' · Зачёт '+rub(r.credit)+'</p>'}
+function draw(){
+ const {orders,menu,shift,active,history,shift_start}=state,o=orders[t],r=o?.pending
+ q('#shift').innerHTML='Смена № '+shift+' &nbsp; <button onclick="send(\''+(active?'end':'start')+'\')">'+(active?'Закрыть':'Открыть смену')+'</button>'
+ q('nav').innerHTML=Array.from({length:12},(_,i)=>'<button class="'+(orders[i+1]?'busy ':'')+(t===i+1?'selected':'')+'" onclick="t='+(i+1)+';draw()">'+(i+1)+'</button>').join('')
+ q('article').innerHTML=menu.map((d,i)=>'<button '+(!active||r?'disabled':'')+' onclick="send(\'add\',{item:'+i+'})">'+esc(d.name)+'<small>'+rub(d.price)+'</small></button>').join('')
+ let a='<h2>Стол '+t+'</h2>'
+ if(!o)a+=active?'Выберите блюда в меню':'Откройте смену для начала работы'
+ else{
+ const total=o.items.reduce((s,d)=>s+d.price,0),due=total-o.prepaid
+ a+=o.items.map((d,i)=>'<div class="row">'+esc(d.name)+'<span>'+rub(d.price)+(r||o.prepaid?'':' <button onclick="send(\'remove\',{line:'+i+'})">−</button>')+'</span></div>').join('')
+ a+='<hr>Заказ '+rub(total)+' · Внесено '+rub(o.prepaid)+'<h2>К оплате '+rub(due)+'</h2>'
+ if(r)a+=receipt(r)+'<p>Учебный документ · Не кассовый чек</p>'+(r.issued?'<button class="primary" onclick="send(\'confirm\')">Подтвердить расчёт</button>':'<button onclick="send(\'issue\')">Имитировать выдачу бумажного чека</button>')
+ else a+='<section><label>Наличные, ₽<input id="cash" value="0"></label><label>Карта, ₽<input id="card" value="'+(due/100).toFixed(2)+'"></label></section><small>После подготовки документа состав и суммы фиксируются.</small><div class="row"><button '+(due?'':'disabled')+' onclick="prepare(true)">Предоплата</button><button class="primary" onclick="prepare(false)">Итоговый чек</button></div>'
+ }
+ q('aside').innerHTML=a
+ const rows=history.slice(shift_start).reverse(),sum=k=>rub(rows.reduce((s,[o,r])=>s+r[k],0))
+ q('footer').innerHTML='<details><summary>Операции смены ('+rows.length+') · Наличные '+sum('cash')+' · Карта '+sum('card')+'</summary>'+rows.map(([o,r])=>'<hr>Стол '+o.table+' · '+receipt(r)).join('')+'</details>'
+}
+function prepare(prepay){send('prepare',{prepay,cash:money('#cash'),card:money('#card')})}
+send()
+</script></html>
