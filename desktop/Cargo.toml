@@ -7,8 +7,11 @@ edition = "2024"
 piffo-pos = {path="../modules/pos"}
 serde.workspace = true
 serde_json.workspace = true
-tiny_http = "0.12"
+eframe = { version = "0.31", default-features = false, features = ["glow","default_fonts"] }
 piffo-ru = {path="../modules/ru", optional=true}
 [features]
 default=["ru-demo"]
 ru-demo=["dep:piffo-ru"]
+
+[dependencies.piffo-fiscal]
+path="../modules/fiscal"
