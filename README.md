@@ -2,6 +2,14 @@
 
 Нативная касса для Windows x64 на Rust и egui. Браузер и сетевой сервер не требуются. Проект в разработке. По умолчанию включена учебная касса без обращения к ККТ.
 
+## Совместная работа
+
+Создавайте ветку задачи от [develop](https://github.com/Lafaos/Piffo/tree/develop) и направляйте PR обратно в develop. В main объединяем проверенные выпуски.
+
+- [Начало работы и ревью](CONTRIBUTING.md) · [Инструкции для Codex](AGENTS.md) · [GitHub Actions](https://github.com/Lafaos/Piffo/actions/workflows/ci.yml)
+- [План разработки](ROADMAP.md) · [Архитектура](ARCHITECTURE.md) · [Карта модулей](docs/modules.md)
+- [Контракты](docs/interfaces.md) · [Фискализация](docs/fiscal.md) · [Журнал решений](docs/decisions.md)
+
 ## Запуск
 
 Для сборки установите стабильный Rust для Windows MSVC и Visual Studio Build Tools с C++. Для Windows GNU нужен также dlltool с ассемблером из MinGW. В корне выполните `cargo build --release --locked`. Запустите `target\release\piffo.exe`. Для разработки используйте `start.cmd`.
